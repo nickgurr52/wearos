@@ -1,7 +1,6 @@
 package com.example.wearmessenger.ui
 
 import android.app.RemoteInput
-import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -61,7 +60,6 @@ import androidx.wear.compose.material.VignettePosition
 import androidx.wear.compose.material.dialog.Alert
 import androidx.wear.compose.material.dialog.Dialog
 import androidx.wear.input.RemoteInputIntentHelper
-import androidx.wear.input.wearableExtender
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -130,13 +128,7 @@ fun rememberTextInput(label: String, onText: (String) -> Unit): () -> Unit {
     }
     return remember(label, launcher) {
         {
-            val input = RemoteInput.Builder(INPUT_KEY)
-                .setLabel(label)
-                .wearableExtender {
-                    setEmojisAllowed(true)
-                    setInputActionType(EditorInfo.IME_ACTION_SEND)
-                }
-                .build()
+            val input = RemoteInput.Builder(INPUT_KEY).setLabel(label).build()
             val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
             RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(input))
             launcher.launch(intent)
