@@ -13,6 +13,7 @@ import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.example.wearmessenger.data.DialogSummary
+import com.example.wearmessenger.data.WifiBinder
 import com.example.wearmessenger.ui.ChatScreen
 import com.example.wearmessenger.ui.DialogsScreen
 import com.example.wearmessenger.ui.LoginScreen
@@ -22,6 +23,7 @@ import com.example.wearmessenger.ui.NewChatScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycle.addObserver(WifiBinder(this))
         setContent {
             MessengerTheme {
                 MessengerApp()
