@@ -77,7 +77,7 @@ to both servers, catch-up after an outage, no endless sync loop, login lockout.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/api/auth` | `{username, password}` | Signs in; creates the account if the name is free. Returns `{token, username, created}` |
+| POST | `/api/auth` | `{username, password, create?}` | Signs in. An unknown name gives 404 unless `create: true`, then it registers. Returns `{token, username, created}` |
 | POST | `/api/logout` | | |
 | GET | `/api/users?q=` | | Other users (search) |
 | GET | `/api/dialogs` | | `[{id, peer, last, unread, updatedAt}]`, newest first |
@@ -99,9 +99,14 @@ All `/api/*` endpoints except `/api/auth` need `Authorization: Bearer <token>`.
    (Watch: Settings → Developer options → ADB debugging + Wireless debugging, then pair from Android Studio's Device Manager).
 
 ### Screens
-- **Login**: name and password. An unknown name creates a new account.
-- **Chats**: dialogs with the last message, time and unread count. Also shows which server is in use.
-  **New chat** lists users (search by voice or keyboard).
-- **Dialogue**: message bubbles. **Reply** opens the system input (voice, keyboard, emoji).
+- **Login**: name (voice or keyboard) and password. For an unknown name, the watch asks before
+  creating an account, so a typo doesn't make a new one.
+- **Chats**: chats first, unread ones in bold with a count. "Using backup server" appears when the
+  first server is down. **Log out** asks for confirmation.
+- **New chat**: lists users (search by voice or keyboard).
+- **Dialogue**: message bubbles. **Reply** opens the system input (voice, keyboard, emoji). Sent
+  messages appear at once, dimmed until a server confirms them. A failed one shows "tap to retry".
+- **Accessibility**: TalkBack reads the sender of each message, unread counts and field labels, and
+  announces errors and new incoming messages.
 
 The chat refreshes every 2.5 s and the chat list every 5 s, only while the screen is on.

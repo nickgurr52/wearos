@@ -412,9 +412,9 @@ async function handle(req, res) {
     throw new HttpError(404, 'Not found');
   }
 
-  // Sign in, or register if the username is free.
+  // Sign in. A free name is registered only with create: true, so a typo doesn't silently make a new account.
   if (method === 'POST' && p === '/api/auth') {
-    const { username, password } = await readBody(req);
+    const { username, password, create } = await readBody(req);
     if (typeof username !== 'string' || !USERNAME_RE.test(username.trim())) {
       throw new HttpError(400, 'Name: 2-24 letters, digits, _ . -');
     }
@@ -432,6 +432,7 @@ async function handle(req, res) {
       }
       failedLogins.delete(k);
     } else {
+      if (create !== true) throw new HttpError(404, 'No account with this name');
       if (password.length < MIN_PASSWORD) {
         throw new HttpError(400, `Password: at least ${MIN_PASSWORD} characters`);
       }

@@ -85,8 +85,8 @@ before(async () => {
   }
   await start('a');
   await start('b');
-  alice = (await api('a', 'POST', '/api/auth', { username: 'alice', password: 'alice-pass' })).body.token;
-  bob = (await api('a', 'POST', '/api/auth', { username: 'bob', password: 'bob-pass1' })).body.token;
+  alice = (await api('a', 'POST', '/api/auth', { username: 'alice', password: 'alice-pass', create: true })).body.token;
+  bob = (await api('a', 'POST', '/api/auth', { username: 'bob', password: 'bob-pass1', create: true })).body.token;
   dialogId = (await api('a', 'POST', '/api/dialogs', { peer: 'bob' }, alice)).body.id;
 });
 
@@ -135,8 +135,15 @@ test('servers go quiet after syncing (no change ping-pong)', async () => {
   }, 10000);
 });
 
+test('unknown name is not registered without create: true', async () => {
+  const r = await api('a', 'POST', '/api/auth', { username: 'alicee', password: 'alice-pass' });
+  assert.equal(r.status, 404);
+  const again = await api('a', 'POST', '/api/auth', { username: 'alicee', password: 'other-pass' });
+  assert.equal(again.status, 404, 'the typo must not have created an account');
+});
+
 test('sign-up needs 8+ characters', async () => {
-  const r = await api('a', 'POST', '/api/auth', { username: 'shorty', password: '1234' });
+  const r = await api('a', 'POST', '/api/auth', { username: 'shorty', password: '1234', create: true });
   assert.equal(r.status, 400);
 });
 

@@ -2,7 +2,7 @@ package com.example.wearmessenger.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,14 +26,17 @@ fun NewChatScreen(vm: MessengerViewModel, onOpened: (DialogSummary) -> Unit) {
     val state by vm.users.collectAsState()
     val listState = rememberScalingLazyListState()
     val search = rememberTextInput("Search name") { vm.searchUsers(it.trim()) }
+    val idle = state.opening == null
 
     LaunchedEffect(Unit) { vm.searchUsers("") }
 
-    ScreenList(listState) {
+    ScreenList(listState, announcement = state.error?.let { "Error: $it" }) {
         item { ListHeader { Text("New chat") } }
+        state.error?.let { error -> item { HintText(error, isError = true) } }
         item {
             Chip(
                 onClick = search,
+                enabled = idle,
                 label = {
                     Text(
                         if (state.query.isEmpty()) "Search" else "“${state.query}”",
@@ -50,8 +53,9 @@ fun NewChatScreen(vm: MessengerViewModel, onOpened: (DialogSummary) -> Unit) {
             item {
                 CompactChip(
                     onClick = { vm.searchUsers("") },
-                    label = { Text("Show all") },
-                    icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                    enabled = idle,
+                    label = { Text("Clear") },
+                    icon = { Icon(Icons.Default.Close, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }
@@ -63,12 +67,18 @@ fun NewChatScreen(vm: MessengerViewModel, onOpened: (DialogSummary) -> Unit) {
         items(state.items, key = { it }) { name ->
             Chip(
                 onClick = { vm.startChat(name, onOpened) },
-                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                icon = { Avatar(name) },
+                enabled = idle,
+                label = {
+                    Text(
+                        if (state.opening == name) "Opening…" else name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                icon = { if (state.opening == name) Loading() else Avatar(name) },
                 colors = ChipDefaults.secondaryChipColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        state.error?.let { error -> item { HintText(error, isError = true) } }
     }
 }

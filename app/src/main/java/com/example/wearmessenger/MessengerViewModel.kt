@@ -20,7 +20,12 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.UUID
 
-data class LoginState(val loading: Boolean = false, val error: String? = null)
+data class LoginState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    /** Name the server doesn't know; the user is asked before an account is created for it. */
+    val confirmCreate: String? = null,
+)
 
 data class DialogsState(
     val items: List<DialogSummary> = emptyList(),
@@ -31,21 +36,23 @@ data class DialogsState(
 data class ChatState(
     val dialogId: String = "",
     val messages: List<Message> = emptyList(),
+    /** Sent by this watch but not yet confirmed by a server; shown dimmed after [messages]. */
+    val pending: List<PendingMessage> = emptyList(),
     val cursor: String? = null,
     val loaded: Boolean = false,
-    val sending: Boolean = false,
     val error: String? = null,
-    /** Last message that no server accepted; kept so the user can retry instead of re-dictating. */
-    val unsent: UnsentMessage? = null,
 )
 
-data class UnsentMessage(val id: String, val text: String)
+/** [failed]: no server accepted it; kept so the user can retry instead of re-dictating. */
+data class PendingMessage(val id: String, val text: String, val failed: Boolean = false)
 
 data class UsersState(
     val query: String = "",
     val items: List<String> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
+    /** User whose chat is being opened; other taps are ignored meanwhile. */
+    val opening: String? = null,
 )
 
 class MessengerViewModel(app: Application) : AndroidViewModel(app) {
@@ -80,8 +87,8 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- auth ----------
 
-    /** Signs in; the server creates the account if the name is free. */
-    fun signIn(username: String, password: String, servers: List<String>) {
+    /** Signs in. An unknown name asks for confirmation first; [create] = true then registers it. */
+    fun signIn(username: String, password: String, servers: List<String>, create: Boolean = false) {
         if (_login.value.loading) return
         val name = username.trim()
         if (name.isEmpty() || password.isEmpty()) {
@@ -97,7 +104,7 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
         _login.value = LoginState(loading = true)
         viewModelScope.launch {
             try {
-                val res = Api(pool, null).auth(name, password)
+                val res = Api(pool, null).auth(name, password, create)
                 store.lastUsername = res.username
                 val s = Session(res.token, res.username)
                 store.save(s)
@@ -108,9 +115,15 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _login.value = LoginState(error = e.userMessage())
+                _login.value =
+                    if (e is ApiException && e.code == 404 && !create) LoginState(confirmCreate = name)
+                    else LoginState(error = e.userMessage())
             }
         }
+    }
+
+    fun cancelCreate() {
+        _login.update { it.copy(confirmCreate = null) }
     }
 
     fun logout() {
@@ -164,40 +177,52 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Shows the message immediately (dimmed) and delivers it in the background. */
     fun send(text: String) {
-        send(UnsentMessage(UUID.randomUUID().toString().replace("-", ""), text.trim()))
+        val clean = text.trim().ifEmpty { return }
+        val message = PendingMessage(UUID.randomUUID().toString().replace("-", ""), clean)
+        _chat.update { it.copy(pending = it.pending + message) }
+        deliver(message)
     }
 
     /** Same id as the failed attempt, so the server stores it once even if that attempt did arrive. */
-    fun retrySend() {
-        _chat.value.unsent?.let { send(it) }
+    fun retry(messageId: String) {
+        val message = _chat.value.pending.find { it.id == messageId && it.failed } ?: return
+        _chat.update { s -> s.copy(pending = s.pending.map { if (it.id == messageId) it.copy(failed = false) else it }) }
+        deliver(message)
     }
 
-    private fun send(message: UnsentMessage) {
+    private fun deliver(message: PendingMessage) {
         val id = _chat.value.dialogId.ifEmpty { return }
-        if (message.text.isEmpty()) return
-        _chat.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
             try {
                 val msg = api().send(id, message.id, message.text)
-                _chat.update {
-                    if (it.dialogId == id) it.merge(listOf(msg)).copy(sending = false, unsent = null) else it
-                }
+                _chat.update { if (it.dialogId == id) it.merge(listOf(msg)) else it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 handleAuthError(e)
-                _chat.update {
-                    if (it.dialogId == id) it.copy(sending = false, error = e.userMessage(), unsent = message) else it
+                _chat.update { s ->
+                    if (s.dialogId != id) s
+                    else s.copy(
+                        error = "Not sent: ${e.userMessage()}",
+                        pending = s.pending.map { if (it.id == message.id) it.copy(failed = true) else it },
+                    )
                 }
             }
         }
     }
 
     // Fresh copies win: servers may later agree on an earlier timestamp for a message we already show.
-    private fun ChatState.merge(fresh: List<Message>): ChatState =
-        if (fresh.isEmpty()) this
-        else copy(messages = (fresh + messages).distinctBy { it.id }.sortedWith(compareBy({ it.ts }, { it.id })))
+    // A confirmed message (from send or from a poll) replaces its pending copy.
+    private fun ChatState.merge(fresh: List<Message>): ChatState {
+        if (fresh.isEmpty()) return this
+        val freshIds = fresh.mapTo(HashSet()) { it.id }
+        return copy(
+            messages = (fresh + messages).distinctBy { it.id }.sortedWith(compareBy({ it.ts }, { it.id })),
+            pending = pending.filterNot { it.id in freshIds },
+        )
+    }
 
     // ---------- new chat ----------
 
@@ -217,14 +242,18 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startChat(peer: String, onOpened: (DialogSummary) -> Unit) {
+        if (_users.value.opening != null) return
+        _users.update { it.copy(opening = peer, error = null) }
         viewModelScope.launch {
             try {
-                onOpened(api().openDialog(peer))
+                val dialog = api().openDialog(peer)
+                _users.update { it.copy(opening = null) }
+                onOpened(dialog)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 handleAuthError(e)
-                _users.update { it.copy(error = e.userMessage()) }
+                _users.update { it.copy(opening = null, error = e.userMessage()) }
             }
         }
     }

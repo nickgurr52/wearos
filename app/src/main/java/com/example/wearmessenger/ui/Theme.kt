@@ -22,8 +22,9 @@ private val DarkColors = Colors(
 )
 
 val MyBubble = Color(0xFF2B5278)
+val MyBubbleMeta = Color(0xFFC8D3DE) // 5.4:1 on MyBubble
 val TheirBubble = Color(0xFF262A30)
-val UnreadBadge = Color(0xFF2F80ED)
+val UnreadBadge = Color(0xFF1A66C9) // white text 5.5:1
 
 private val AvatarColors = listOf(
     Color(0xFFE57373), Color(0xFFFFB74D), Color(0xFF81C784), Color(0xFF4DB6AC),

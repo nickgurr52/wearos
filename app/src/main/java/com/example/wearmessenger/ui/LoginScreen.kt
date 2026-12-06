@@ -3,6 +3,7 @@ package com.example.wearmessenger.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,10 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
@@ -34,27 +37,33 @@ fun LoginScreen(vm: MessengerViewModel) {
     var showServer by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val listState = rememberScalingLazyListState()
+    // The name goes through the system input (voice or keyboard), the easiest way to type on a watch.
+    val enterName = rememberTextInput("Your name") { username = it.trim() }
 
     val submit = {
         focus.clearFocus()
         vm.signIn(username, password, listOf(server1, server2))
     }
 
-    ScreenList(listState) {
+    ScreenList(listState, announcement = state.error?.let { "Error: $it" }) {
         item { ListHeader { Text("Messenger") } }
         item {
-            InputField(
-                value = username,
-                onValueChange = { username = it },
-                placeholder = "Name",
-                onImeAction = { focus.moveFocus(FocusDirection.Down) },
+            Chip(
+                onClick = enterName,
+                label = { Text("Name") },
+                secondaryLabel = {
+                    Text(username.ifEmpty { "Tap to enter" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                colors = ChipDefaults.secondaryChipColors(),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         item {
             InputField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = "Password",
+                label = "Password",
                 isPassword = true,
                 imeAction = ImeAction.Done,
                 onImeAction = submit,
@@ -71,13 +80,13 @@ fun LoginScreen(vm: MessengerViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        item { HintText("A new name creates a new account") }
         item {
             CompactChip(
                 onClick = { showServer = !showServer },
                 label = { Text("Servers") },
                 icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                 colors = ChipDefaults.secondaryChipColors(),
+                modifier = Modifier.semantics { stateDescription = if (showServer) "Expanded" else "Collapsed" },
             )
         }
         if (showServer) {
@@ -86,6 +95,7 @@ fun LoginScreen(vm: MessengerViewModel) {
                 InputField(
                     value = server1,
                     onValueChange = { server1 = it },
+                    label = "Server 1",
                     placeholder = "http://host:8080",
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Done,
@@ -97,6 +107,7 @@ fun LoginScreen(vm: MessengerViewModel) {
                 InputField(
                     value = server2,
                     onValueChange = { server2 = it },
+                    label = "Server 2, backup",
                     placeholder = "optional",
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Done,
@@ -105,4 +116,12 @@ fun LoginScreen(vm: MessengerViewModel) {
             }
         }
     }
+
+    ConfirmDialog(
+        show = state.confirmCreate != null,
+        title = "No account “${state.confirmCreate}”. Create it?",
+        confirmLabel = "Create account",
+        onConfirm = { vm.signIn(username, password, listOf(server1, server2), create = true) },
+        onDismiss = vm::cancelCreate,
+    )
 }

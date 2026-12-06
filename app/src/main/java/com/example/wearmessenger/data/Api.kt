@@ -66,9 +66,14 @@ class ServerPool(urls: List<String>, active: Int) {
 /** Tiny JSON-over-HTTP client for the messenger servers, with failover. */
 class Api(private val pool: ServerPool, private val token: String?) {
 
-    suspend fun auth(username: String, password: String): AuthResult {
+    /** Without [create], an unknown name fails with 404 instead of registering. */
+    suspend fun auth(username: String, password: String, create: Boolean): AuthResult {
         val o = JSONObject(
-            request("POST", "/api/auth", JSONObject().put("username", username).put("password", password))
+            request(
+                "POST",
+                "/api/auth",
+                JSONObject().put("username", username).put("password", password).put("create", create),
+            )
         )
         return AuthResult(o.getString("token"), o.getString("username"), o.optBoolean("created"))
     }
