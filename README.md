@@ -87,6 +87,20 @@ to both servers, catch-up after an outage, no endless sync loop, login lockout.
 
 All `/api/*` endpoints except `/api/auth` need `Authorization: Bearer <token>`.
 
+## Website
+
+Each server also serves a website for users on port **8090**. Port 8080 stays for the watch app.
+Open `http://<server>:8090`:
+
+- Sign in, or create an account (it asks first, like the watch)
+- Chat list with unread counts, the conversation, and **New chat** with search
+- Messages show at once and are marked until the server confirms them; a failed one has **Retry**
+- Works on a phone too (one pane at a time)
+
+The pair setup serves it on `127.0.0.1:8090` and `:8091`. The website uses the same accounts and chats
+as the watch, and talks only to the server it was opened from (no failover in the browser).
+Set `WEB_PORT=0` to turn it off. Files: `server/public/`.
+
 ## Watch app
 
 1. Open this folder (`wearos`) in Android Studio and let Gradle sync.

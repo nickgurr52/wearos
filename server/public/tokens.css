@@ -1,0 +1,29 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-success: oklch(72% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Dark, from the watch app's palette (Theme.kt), tinted toward its blue. */
+  --color-paper: oklch(16% 0.012 252); --color-paper-2: oklch(20% 0.013 252); --color-paper-3: oklch(25% 0.015 252);
+  --color-ink: oklch(95% 0.008 252); --color-ink-2: oklch(84% 0.012 252); --color-muted: oklch(74% 0.016 252);
+  --color-rule: oklch(30% 0.014 252);
+  --color-accent: oklch(72% 0.14 252); --color-accent-hover: oklch(78% 0.12 252); --color-accent-ink: oklch(20% 0.05 252);
+  --color-focus: oklch(75% 0.18 252);
+  --color-error: oklch(72% 0.16 25);
+  --color-bubble-mine: oklch(40% 0.08 252); --color-bubble-mine-meta: oklch(86% 0.025 252);
+  --color-bubble-theirs: oklch(27% 0.014 252);
+  --color-avatar-1: oklch(68% 0.14 22); --color-avatar-2: oklch(82% 0.14 70); --color-avatar-3: oklch(77% 0.12 145); --color-avatar-4: oklch(71% 0.1 185);
+  --color-avatar-5: oklch(73% 0.12 245); --color-avatar-6: oklch(68% 0.11 295); --color-avatar-7: oklch(70% 0.16 0); --color-avatar-8: oklch(68% 0.04 50);
+
+  --font-display: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-body: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-outlier: var(--font-body);
+  --radius-card: 12px; --radius-control: 8px; --radius-bubble: 16px; --radius-tail: 4px; --radius-pill: 999px;
+  --rule-hair: 1px; --shadow-card: none;
+  --tracking-display: -0.02em;
+}

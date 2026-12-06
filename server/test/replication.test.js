@@ -43,6 +43,7 @@ async function start(name) {
     env: {
       ...process.env,
       PORT: String(n.port),
+      WEB_PORT: n.webPort ? String(n.webPort) : '',
       DATA_DIR: path.join(tmp, name),
       PEERS: nodes[name === 'a' ? 'b' : 'a'].url,
       SYNC_KEY,
@@ -83,6 +84,8 @@ before(async () => {
     const port = await freePort();
     nodes[name] = { port, url: `http://127.0.0.1:${port}` };
   }
+  nodes.a.webPort = await freePort();
+  nodes.a.webUrl = `http://127.0.0.1:${nodes.a.webPort}`;
   await start('a');
   await start('b');
   alice = (await api('a', 'POST', '/api/auth', { username: 'alice', password: 'alice-pass', create: true })).body.token;
@@ -152,6 +155,20 @@ test('5 wrong passwords lock the name for a minute', async () => {
     assert.equal((await api('a', 'POST', '/api/auth', { username: 'bob', password: `wrong-${i}` })).status, 401);
   }
   assert.equal((await api('a', 'POST', '/api/auth', { username: 'bob', password: 'bob-pass1' })).status, 429);
+});
+
+test('website port serves the page and the API, never replication or files outside public/', async () => {
+  const web = nodes.a.webUrl;
+  const page = await fetch(web + '/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal((await fetch(web + '/app.js')).status, 200);
+  const dialogs = await fetch(web + '/api/dialogs', { headers: { Authorization: `Bearer ${alice}` } });
+  assert.equal(dialogs.status, 200);
+  assert.equal((await fetch(web + '/internal/changes', { headers: { 'X-Sync-Key': SYNC_KEY } })).status, 404);
+  assert.equal((await fetch(web + '/..%2fserver.js')).status, 404);
+  assert.equal((await fetch(web + '/%2e%2e/package.json')).status, 404);
 });
 
 test('non-object JSON body is a 400, not a crash', async () => {

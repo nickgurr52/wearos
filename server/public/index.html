@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Messenger</title>
+  <meta name="description" content="Read and answer your Messenger chats from a browser, the same chats as on your watch.">
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <noscript><p class="noscript">Messenger needs JavaScript to sign in and load your chats.</p></noscript>
+
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="login-form" novalidate>
+      <h1>Messenger</h1>
+      <p class="login-sub">The chats from your watch, on a bigger screen.</p>
+      <div class="field">
+        <label for="username">Name</label>
+        <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="login-error">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="login-error">
+      </div>
+      <p id="login-error" class="form-error" role="status"></p>
+      <div id="login-actions" class="actions">
+        <button type="submit" class="btn btn-primary" id="signin">Sign in</button>
+      </div>
+      <div id="create-confirm" class="confirm" hidden>
+        <p id="create-text"></p>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="create-yes">Create account</button>
+          <button type="button" class="btn" id="create-no">Cancel</button>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" aria-label="Chats">
+      <header class="bar">
+        <span class="wordmark">Messenger</span>
+        <span class="me" id="me"></span>
+        <button type="button" class="btn btn-quiet" id="signout">Sign out</button>
+      </header>
+
+      <section id="dialogs-view" class="pane" aria-label="Your chats">
+        <div class="pane-tools">
+          <button type="button" class="btn btn-primary btn-block" id="new-chat">New chat</button>
+        </div>
+        <ul id="dialogs" class="dialogs"></ul>
+        <div id="dialogs-msg" class="region-msg" role="status"></div>
+      </section>
+
+      <section id="search-view" class="pane" aria-label="New chat" hidden>
+        <div class="pane-tools search-tools">
+          <button type="button" class="btn btn-quiet" id="search-back">Back to chats</button>
+          <label for="search">Find a person</label>
+          <input class="input" id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </div>
+        <ul id="users" class="users"></ul>
+        <div id="users-msg" class="region-msg" role="status"></div>
+      </section>
+    </aside>
+
+    <main class="conversation">
+      <p id="no-chat" class="no-chat">Pick a chat on the left, or start a new one.</p>
+      <section id="chat" class="chat" aria-labelledby="peer-name" hidden>
+        <header class="bar">
+          <a class="btn btn-quiet back" href="#/">Chats</a>
+          <h2 id="peer-name" class="peer-name"></h2>
+        </header>
+        <ol id="messages" class="messages" role="log" aria-live="off" aria-labelledby="peer-name"></ol>
+        <div id="chat-msg" class="region-msg" role="status"></div>
+        <form id="composer" class="composer">
+          <label for="text" class="visually-hidden">Message</label>
+          <textarea class="input" id="text" rows="1" maxlength="2000"></textarea>
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -22,6 +22,9 @@ const PEERS = (process.env.PEERS || '')
   .filter(Boolean);
 const SYNC_KEY = process.env.SYNC_KEY || '';
 const SYNC_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_MS) || 3000;
+// Website for users, on its own port (0 = off). PORT stays for the watch app.
+const WEB_PORT = Number(process.env.WEB_PORT) || 0;
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const USERNAME_RE = /^[\p{L}\p{N}_.-]{2,24}$/u;
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -533,12 +536,55 @@ async function handle(req, res) {
   throw new HttpError(404, 'Not found');
 }
 
-const server = http.createServer((req, res) => {
+function onApiRequest(req, res) {
   handle(req, res).catch((err) => {
     const status = err instanceof HttpError ? err.status : 500;
     if (status === 500) console.error(err);
     if (!res.headersSent) send(res, status, { error: status === 500 ? 'Server error' : err.message });
   });
+}
+
+const server = http.createServer(onApiRequest);
+
+// ---------- website ----------
+
+const STATIC_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+};
+const WEB_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+function serveStatic(req, res) {
+  let file = null;
+  try {
+    const p = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    file = path.resolve(PUBLIC_DIR, p === '/' ? 'index.html' : p.replace(/^\/+/, ''));
+  } catch {}
+  const type = file && STATIC_TYPES[path.extname(file)];
+  if (!type || !file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file)) {
+    res.writeHead(404, { ...WEB_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Not found');
+  }
+  res.writeHead(200, { ...WEB_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-cache' });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
+
+// Same-origin API for the page; /internal/* (replication) is never reachable here.
+const web = http.createServer((req, res) => {
+  const p = new URL(req.url, 'http://localhost').pathname;
+  if (p.startsWith('/api/')) return onApiRequest(req, res);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, WEB_HEADERS);
+    return res.end();
+  }
+  serveStatic(req, res);
 });
 
 pruneRevoked();
@@ -551,8 +597,10 @@ server.listen(PORT, () => {
     setInterval(syncAll, SYNC_INTERVAL_MS);
   }
 });
+if (WEB_PORT) web.listen(WEB_PORT, () => console.log(`Website on :${WEB_PORT}`));
 
 function shutdown() {
+  web.close();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
 }

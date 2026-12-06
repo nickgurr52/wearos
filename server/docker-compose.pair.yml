@@ -8,6 +8,7 @@ services:
     build: .
     ports:
       - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8090:8090"
     environment:
       PEERS: http://messenger-b:8080
       SYNC_KEY: ${SYNC_KEY:-local-test-key-change-me}
@@ -19,6 +20,7 @@ services:
     build: .
     ports:
       - "127.0.0.1:8081:8080"
+      - "127.0.0.1:8091:8090"
     environment:
       PEERS: http://messenger-a:8080
       SYNC_KEY: ${SYNC_KEY:-local-test-key-change-me}

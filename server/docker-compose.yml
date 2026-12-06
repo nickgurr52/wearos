@@ -5,7 +5,8 @@ services:
     build: .
     container_name: wear-messenger
     ports:
-      - "8080:8080"
+      - "8080:8080" # watch app
+      - "8090:8090" # website
     environment:
       PEERS: ${PEERS:-}
       SYNC_KEY: ${SYNC_KEY:-}
