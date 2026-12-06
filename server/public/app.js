@@ -394,6 +394,9 @@ function renderUsers() {
     msg.append(el('p', { text: users.error }));
   } else if (!users.loading && !users.items.length) {
     msg.append(el('p', { text: users.query ? `Nobody called “${users.query}”. Check the spelling.` : 'Nobody else has an account yet.' }));
+  } else if (!users.loading && !users.opening) {
+    const n = users.items.length;
+    msg.append(el('span', { class: 'visually-hidden', text: `${n} ${n === 1 ? 'person' : 'people'} found` }));
   }
 }
 
@@ -410,6 +413,7 @@ async function startChat(name) {
   } catch (e) {
     users = { ...users, opening: null, error: `Couldn’t open the chat. ${e.message}` };
     renderUsers();
+    $('search').focus(); // the button that had focus was rebuilt
   }
 }
 
@@ -427,22 +431,33 @@ function openChat(id) {
   renderChatHeader();
   renderChat();
   renderDialogs();
-  // On a phone, focusing would pop the keyboard over the conversation.
-  if (matchMedia('(min-width: 60.01rem)').matches) $('text').focus();
+  // On a phone the list disappears with the focused link; land on the chat's heading instead of
+  // the composer, which would pop the keyboard over the conversation.
+  if (isNarrow()) $('peer-name').focus();
+  else $('text').focus();
   chatLoop.now();
 }
 
 function closeChat() {
+  const closedId = chat && chat.id;
   chat = null;
   chatLoop.stop();
+  document.title = 'Messenger';
   $('app').classList.remove('show-chat');
   $('chat').hidden = true;
   $('no-chat').hidden = false;
   renderDialogs();
+  // On a phone, return focus to the chat just left rather than dropping it on the page.
+  if (closedId && isNarrow()) $('dialogs').querySelector(`[data-id="${closedId}"]`)?.focus();
+}
+
+function isNarrow() {
+  return !matchMedia('(min-width: 60.01rem)').matches;
 }
 
 function renderChatHeader() {
   $('peer-name').textContent = chat.peer || 'Chat';
+  document.title = chat.peer ? `${chat.peer} | Messenger` : 'Messenger';
   $('text').setAttribute('aria-label', chat.peer ? `Message to ${chat.peer}` : 'Message');
 }
 

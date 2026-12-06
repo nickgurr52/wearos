@@ -31,7 +31,7 @@
       <div id="create-confirm" class="confirm" hidden>
         <p id="create-text"></p>
         <div class="actions">
-          <button type="button" class="btn btn-primary" id="create-yes">Create account</button>
+          <button type="button" class="btn btn-primary" id="create-yes" aria-describedby="create-text">Create account</button>
           <button type="button" class="btn" id="create-no">Cancel</button>
         </div>
       </div>
@@ -41,12 +41,13 @@
   <div id="app" class="app" hidden>
     <aside class="sidebar" aria-label="Chats">
       <header class="bar">
-        <span class="wordmark">Messenger</span>
+        <h1 class="wordmark">Messenger</h1>
         <span class="me" id="me"></span>
         <button type="button" class="btn btn-quiet" id="signout">Sign out</button>
       </header>
 
-      <section id="dialogs-view" class="pane" aria-label="Your chats">
+      <section id="dialogs-view" class="pane" aria-labelledby="dialogs-title">
+        <h2 id="dialogs-title" class="visually-hidden">Your chats</h2>
         <div class="pane-tools">
           <button type="button" class="btn btn-primary btn-block" id="new-chat">New chat</button>
         </div>
@@ -54,7 +55,8 @@
         <div id="dialogs-msg" class="region-msg" role="status"></div>
       </section>
 
-      <section id="search-view" class="pane" aria-label="New chat" hidden>
+      <section id="search-view" class="pane" aria-labelledby="search-title" hidden>
+        <h2 id="search-title" class="visually-hidden">New chat</h2>
         <div class="pane-tools search-tools">
           <button type="button" class="btn btn-quiet" id="search-back">Back to chats</button>
           <label for="search">Find a person</label>
@@ -70,13 +72,15 @@
       <section id="chat" class="chat" aria-labelledby="peer-name" hidden>
         <header class="bar">
           <a class="btn btn-quiet back" href="#/">Chats</a>
-          <h2 id="peer-name" class="peer-name"></h2>
+          <h2 id="peer-name" class="peer-name" tabindex="-1"></h2>
         </header>
-        <ol id="messages" class="messages" role="log" aria-live="off" aria-labelledby="peer-name"></ol>
+        <!-- tabindex: lets Safari keyboard users scroll the history; additions only: no re-reading on confirm -->
+        <ol id="messages" class="messages" role="log" aria-live="off" aria-relevant="additions" aria-labelledby="peer-name" tabindex="0"></ol>
         <div id="chat-msg" class="region-msg" role="status"></div>
         <form id="composer" class="composer">
           <label for="text" class="visually-hidden">Message</label>
-          <textarea class="input" id="text" rows="1" maxlength="2000"></textarea>
+          <p id="send-hint" class="visually-hidden">Enter sends. Shift and Enter adds a new line.</p>
+          <textarea class="input" id="text" rows="1" maxlength="2000" aria-describedby="send-hint"></textarea>
           <button type="submit" class="btn btn-primary">Send</button>
         </form>
       </section>
