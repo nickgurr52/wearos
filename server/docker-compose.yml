@@ -1,0 +1,15 @@
+# One server per machine. Run this on both machines; settings come from .env
+# (copy .env.example to .env and fill in PEERS / SYNC_KEY on each machine).
+services:
+  messenger:
+    build: .
+    container_name: wear-messenger
+    ports:
+      - "8080:8080"
+    environment:
+      PEERS: ${PEERS:-}
+      SYNC_KEY: ${SYNC_KEY:-}
+    volumes:
+      # db.json ends up in ./server/data on the host
+      - ./data:/app/data
+    restart: unless-stopped
