@@ -20,8 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -44,7 +49,11 @@ private const val TIME_GAP_MS = 5 * 60 * 1000L
 fun ChatScreen(vm: MessengerViewModel, me: String, dialogId: String, peer: String) {
     val state by vm.chat.collectAsState()
     val listState = rememberScalingLazyListState()
-    val reply = rememberTextInput("Message to $peer") { vm.send(it) }
+    // openChat first: the system may have restarted the app while the input screen was in front.
+    val reply = rememberTextInput("Message to $peer") {
+        vm.openChat(dialogId)
+        vm.send(it)
+    }
 
     PollWhileVisible(dialogId, 2_500) {
         vm.openChat(dialogId)
@@ -54,6 +63,15 @@ fun ChatScreen(vm: MessengerViewModel, me: String, dialogId: String, peer: Strin
     val current = state.dialogId == dialogId
     val messages = if (current) state.messages else emptyList()
     val pending = if (current) state.pending else emptyList()
+    // People lower their wrist right after sending, so a failure is felt, not only shown.
+    val haptics = LocalHapticFeedback.current
+    val failed = pending.count { it.failed }
+    var lastFailed by remember(dialogId) { mutableIntStateOf(failed) }
+    LaunchedEffect(failed) {
+        if (failed > lastFailed) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        lastFailed = failed
+    }
+
     val isMine = { from: String -> from.equals(me, ignoreCase = true) }
 
     // Items: header (0), messages + pending (1..n) or placeholder (1), reply button, status.
@@ -84,7 +102,7 @@ fun ChatScreen(vm: MessengerViewModel, me: String, dialogId: String, peer: Strin
     ScreenList(listState, announcement = announcement) {
         item { ListHeader { Text(peer, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         if (messages.isEmpty() && pending.isEmpty()) {
-            item { if (current && state.loaded) HintText("Say hi to $peer 👋") else Loading() }
+            item { if (current && state.loaded) HintText("Say hi to $peer") else Loading() }
         } else {
             itemsIndexed(messages, key = { _, m -> m.id }) { i, msg ->
                 val mine = isMine(msg.from)
@@ -102,9 +120,9 @@ fun ChatScreen(vm: MessengerViewModel, me: String, dialogId: String, peer: Strin
                 MessageBubble(
                     text = p.text,
                     mine = true,
-                    meta = if (p.failed) "Not sent · tap to retry" else "Sending…",
+                    meta = if (p.failed) "Not sent, tap to retry" else "Sending…",
                     spoken = "You: ${p.text}, ${if (p.failed) "not sent" else "sending"}",
-                    dimmed = true,
+                    outline = if (p.failed) Outline.Failed else Outline.Sending,
                     onTap = if (p.failed) ({ vm.retry(p.id) }) else null,
                     tapLabel = "Retry",
                 )
@@ -126,16 +144,31 @@ fun ChatScreen(vm: MessengerViewModel, me: String, dialogId: String, peer: Strin
     }
 }
 
+/** Edge of a message no server has confirmed yet; same as on the website. */
+private enum class Outline { Sending, Failed }
+
 @Composable
 private fun MessageBubble(
     text: String,
     mine: Boolean,
     meta: String?,
     spoken: String,
-    dimmed: Boolean = false,
+    outline: Outline? = null,
     onTap: (() -> Unit)? = null,
     tapLabel: String? = null,
 ) {
+    val shape = RoundedCornerShape(
+        topStart = 14.dp,
+        topEnd = 14.dp,
+        bottomStart = if (mine) 14.dp else 4.dp,
+        bottomEnd = if (mine) 4.dp else 14.dp,
+    )
+    val error = MaterialTheme.colors.error
+    val metaColor = when {
+        outline == Outline.Failed -> error
+        mine -> MyBubbleMeta
+        else -> MaterialTheme.colors.onSurfaceVariant
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -149,16 +182,18 @@ private fun MessageBubble(
     ) {
         Column(
             modifier = Modifier
-                .alpha(if (dimmed) 0.6f else 1f)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 14.dp,
-                        topEnd = 14.dp,
-                        bottomStart = if (mine) 14.dp else 4.dp,
-                        bottomEnd = if (mine) 4.dp else 14.dp,
+                .clip(shape)
+                .background(if (mine && outline != Outline.Failed) MyBubble else TheirBubble)
+                .drawBehind {
+                    if (outline == null) return@drawBehind
+                    val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                    drawOutline(
+                        outline = shape.createOutline(size, layoutDirection, this),
+                        color = metaColor,
+                        // The clip hides the outer half, so 2dp shows as 1dp.
+                        style = Stroke(2.dp.toPx(), pathEffect = if (outline == Outline.Sending) dashes else null),
                     )
-                )
-                .background(if (mine) MyBubble else TheirBubble)
+                }
                 .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
@@ -167,7 +202,7 @@ private fun MessageBubble(
                 Text(
                     meta,
                     style = MaterialTheme.typography.caption3,
-                    color = if (mine) MyBubbleMeta else MaterialTheme.colors.onSurfaceVariant,
+                    color = metaColor,
                     modifier = Modifier.align(Alignment.End),
                 )
             }

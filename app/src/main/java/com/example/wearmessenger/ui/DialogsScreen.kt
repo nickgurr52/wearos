@@ -52,7 +52,7 @@ fun DialogsScreen(
 
     // Chats come right after the header: reading is why people open the app.
     ScreenList(listState, announcement = state.error?.let { "Error: $it" }) {
-        item { ListHeader { Text("Chats · $me", maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        item { ListHeader { Text("Chats") } }
         if (activeServer > 0) {
             item { HintText("Using backup server") }
         }
@@ -84,7 +84,7 @@ fun DialogsScreen(
 
     ConfirmDialog(
         show = confirmLogout,
-        title = "Log out?",
+        title = "Log out of $me?",
         confirmLabel = "Log out",
         onConfirm = {
             confirmLogout = false

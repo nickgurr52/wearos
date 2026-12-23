@@ -36,8 +36,9 @@ const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 60 * 1000;
 
-if (PEERS.length && SYNC_KEY.length < 16) {
-  console.error('SYNC_KEY (16+ chars, identical on all servers) is required when PEERS is set');
+// The key also signs sign-in tokens, so a short one is refused even without peers.
+if ((PEERS.length || SYNC_KEY) && SYNC_KEY.length < 16) {
+  console.error('SYNC_KEY must be 16+ characters and identical on all servers (leave it empty for a single server)');
   process.exit(1);
 }
 if (SYNC_KEY.includes('replace-with')) {
@@ -61,6 +62,8 @@ function loadDb() {
 }
 
 const db = loadDb();
+// No prototype, so a name like "constructor" isn't found before anyone registers it.
+db.users = Object.assign(Object.create(null), db.users);
 db.meta.serverId = process.env.SERVER_ID || db.meta.serverId || crypto.randomBytes(4).toString('hex');
 db.meta.secret = db.meta.secret || crypto.randomBytes(32).toString('hex');
 const SERVER_ID = db.meta.serverId;
@@ -90,17 +93,14 @@ async function hashPassword(password, salt) {
   return (await scrypt(password, salt, 64)).toString('hex');
 }
 
-// Failed sign-ins per username: { count, until }.
+// Sign-in attempts per username since the last success: { count, until }.
 const failedLogins = new Map();
 
-function checkLockout(k) {
-  const f = failedLogins.get(k);
-  if (f && f.until > Date.now()) throw new HttpError(429, 'Too many attempts, wait a minute');
-}
-
-function recordFailedLogin(k) {
+// Counted before the slow password check, so parallel guesses can't slip past the limit.
+function countAttempt(k) {
   const f = failedLogins.get(k) || { count: 0, until: 0 };
-  if (f.until && f.until <= Date.now()) f.count = 0;
+  if (f.until > Date.now()) throw new HttpError(429, 'Too many attempts. Wait a minute and try again.');
+  if (f.until) f.count = 0;
   f.count += 1;
   f.until = f.count >= MAX_FAILED_LOGINS ? Date.now() + LOCKOUT_MS : 0;
   failedLogins.set(k, f);
@@ -367,8 +367,8 @@ function auth(req) {
   if (!t || db.revoked[tokenId(m[1])]) throw new HttpError(401, 'Not signed in');
   if (!(Date.now() - t.t < TOKEN_TTL_MS)) throw new HttpError(401, 'Session expired');
   const user = db.users[t.u];
-  // Account was created on another server and has not arrived here yet: 503 makes the client fail over.
-  if (!user) throw new HttpError(503, 'Account not synced to this server yet');
+  // With peers, the account may exist elsewhere and not have arrived yet: 503 makes the client fail over.
+  if (!user) throw PEERS.length ? new HttpError(503, 'Account not synced to this server yet') : new HttpError(401, 'Not signed in');
   if (user.createdAt !== t.c) throw new HttpError(401, 'Not signed in');
   return { token: m[1], user };
 }
@@ -419,7 +419,7 @@ async function handle(req, res) {
   if (method === 'POST' && p === '/api/auth') {
     const { username, password, create } = await readBody(req);
     if (typeof username !== 'string' || !USERNAME_RE.test(username.trim())) {
-      throw new HttpError(400, 'Name: 2-24 letters, digits, _ . -');
+      throw new HttpError(400, 'Use 2 to 24 letters or digits for the name. Dots, dashes and underscores are fine.');
     }
     if (typeof password !== 'string' || !password) throw new HttpError(400, 'Enter a password');
     const name = username.trim();
@@ -427,17 +427,21 @@ async function handle(req, res) {
     let user = db.users[k];
     let created = false;
     if (user) {
-      checkLockout(k);
+      countAttempt(k);
       const actual = Buffer.from(await hashPassword(password, user.salt), 'hex');
       if (!crypto.timingSafeEqual(actual, Buffer.from(user.hash, 'hex'))) {
-        recordFailedLogin(k);
         throw new HttpError(401, 'Wrong password');
       }
       failedLogins.delete(k);
     } else {
       if (create !== true) throw new HttpError(404, 'No account with this name');
       if (password.length < MIN_PASSWORD) {
-        throw new HttpError(400, `Password: at least ${MIN_PASSWORD} characters`);
+        throw new HttpError(400, `Use a password of at least ${MIN_PASSWORD} characters.`);
+      }
+      if (k in {}) throw new HttpError(400, 'This name is reserved. Pick another one.');
+      // Chats are stored by name: the same name given out on both servers would mix two people's chats.
+      if ([...peerState.values()].some((s) => !s.up)) {
+        throw new HttpError(409, 'New accounts need both servers online. Try again later.');
       }
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = await hashPassword(password, salt);
@@ -578,8 +582,7 @@ function serveStatic(req, res) {
 
 // Same-origin API for the page; /internal/* (replication) is never reachable here.
 const web = http.createServer((req, res) => {
-  const p = new URL(req.url, 'http://localhost').pathname;
-  if (p.startsWith('/api/')) return onApiRequest(req, res);
+  if (req.url.startsWith('/api/')) return onApiRequest(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, WEB_HEADERS);
     return res.end();

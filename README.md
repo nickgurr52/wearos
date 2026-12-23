@@ -49,15 +49,16 @@ Check status at `GET /health`, which returns the server id and whether its peer 
 - The watch sends every message to **both** servers at once and shows it as sent when the first one
   accepts it. The watch creates each message id, so the servers store it once, and they settle on the
   earlier timestamp. A message survives even if one server dies right after accepting it.
-- If the same new name is registered on both servers while they can't reach each other, the earlier
-  registration wins on both.
+- New accounts need both servers online, so two people can't get the same name while the servers
+  can't reach each other. If it still happens, the earlier registration wins on both.
 - If a server doesn't have your account yet, it answers 503 and the watch uses the other server.
+  A server without peers signs you out instead.
 - Keep both servers' clocks synced (NTP). Message order uses server timestamps.
 
 ### Security
 - **LAN or VPN only** (e.g. Tailscale). The app talks plain HTTP, and sync traffic includes password
   hashes. Don't expose port 8080 to the internet without putting HTTPS in front first.
-- The server refuses to start with the example `SYNC_KEY`. The pair setup listens on localhost only,
+- The server refuses to start with the example `SYNC_KEY` or one shorter than 16 characters. The pair setup listens on localhost only,
   because its test key is public.
 - Passwords: at least 8 characters for new accounts. After 5 wrong passwords, a name is locked for
   1 minute (per server).
@@ -71,7 +72,8 @@ npm test
 ```
 
 Starts two servers on free ports and checks replication: same token on both, one copy of a message sent
-to both servers, catch-up after an outage, no endless sync loop, login lockout.
+to both servers, catch-up after an outage, no endless sync loop, logout on both, name conflicts, login
+lockout, and that a malformed request can't stop the server.
 
 ### API
 
@@ -94,7 +96,10 @@ Open `http://<server>:8090`:
 
 - Sign in, or create an account (it asks first, like the watch)
 - Chat list with unread counts, the conversation, and **New chat** with search
-- Messages show at once and are marked until the server confirms them; a failed one has **Retry**
+- Messages show at once with a dashed edge until the server confirms them. A failed one has **Retry**
+  and **Delete**, and stays with its chat, also after a reload
+- A half-written message stays with its chat; signing out clears it
+- Links are clickable, and the tab title shows the number of unread messages
 - Works on a phone too (one pane at a time)
 
 The pair setup serves it on `127.0.0.1:8090` and `:8091`. The website uses the same accounts and chats
@@ -108,7 +113,7 @@ Set `WEB_PORT=0` to turn it off. Files: `server/public/`.
    - Wear OS emulator + `docker-compose.pair.yml`: `http://10.0.2.2:8080,http://10.0.2.2:8081` (the default)
    - Real watch: the servers' LAN or VPN addresses. Put the watch on the same Wi-Fi.
 
-   You can also change them on the watch: on the login screen, tap **Servers**.
+   You can also change them on the watch: on the login screen, tap **Servers** (`http://` is optional).
 3. Run on the emulator, or on the watch over Wi-Fi debugging
    (Watch: Settings → Developer options → ADB debugging + Wireless debugging, then pair from Android Studio's Device Manager).
 
@@ -119,7 +124,8 @@ Set `WEB_PORT=0` to turn it off. Files: `server/public/`.
   first server is down. **Log out** asks for confirmation.
 - **New chat**: lists users (search by voice or keyboard).
 - **Dialogue**: message bubbles. **Reply** opens the system input (voice, keyboard, emoji). Sent
-  messages appear at once, dimmed until a server confirms them. A failed one shows "tap to retry".
+  messages appear at once, with a dashed edge until a server confirms them. A failed one vibrates and
+  shows "tap to retry".
 - **Accessibility**: TalkBack reads the sender of each message, unread counts and field labels, and
   announces errors and new incoming messages.
 

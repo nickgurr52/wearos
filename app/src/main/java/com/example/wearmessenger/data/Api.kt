@@ -16,7 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-data class AuthResult(val token: String, val username: String, val created: Boolean)
+data class AuthResult(val token: String, val username: String)
 
 data class Message(val id: String, val from: String, val text: String, val ts: Long)
 
@@ -27,7 +27,6 @@ data class DialogSummary(
     val peer: String,
     val last: Message?,
     val unread: Int,
-    val updatedAt: Long,
 )
 
 class ApiException(val code: Int, message: String) : Exception(message)
@@ -60,7 +59,12 @@ class ServerPool(urls: List<String>, active: Int) {
         _active.value = index
     }
 
-    private fun clean(list: List<String>) = list.map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.distinct()
+    // "192.168.1.5:8080" is what people type; without http:// it isn't a valid URL.
+    private fun clean(list: List<String>) = list
+        .map { it.trim().trimEnd('/') }
+        .filter { it.isNotEmpty() }
+        .map { if ("://" in it) it else "http://$it" }
+        .distinct()
 }
 
 /** Tiny JSON-over-HTTP client for the messenger servers, with failover. */
@@ -75,7 +79,7 @@ class Api(private val pool: ServerPool, private val token: String?) {
                 JSONObject().put("username", username).put("password", password).put("create", create),
             )
         )
-        return AuthResult(o.getString("token"), o.getString("username"), o.optBoolean("created"))
+        return AuthResult(o.getString("token"), o.getString("username"))
     }
 
     suspend fun logout() {
@@ -202,7 +206,6 @@ class Api(private val pool: ServerPool, private val token: String?) {
         peer = o.getString("peer"),
         last = o.optJSONObject("last")?.let(::parseMessage),
         unread = o.optInt("unread"),
-        updatedAt = o.optLong("updatedAt"),
     )
 
     private fun parseMessages(arr: JSONArray) = List(arr.length()) { parseMessage(arr.getJSONObject(it)) }

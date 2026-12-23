@@ -15,7 +15,7 @@
   <main id="login" class="login" hidden>
     <form id="login-form" class="login-form" novalidate>
       <h1>Messenger</h1>
-      <p class="login-sub">The chats from your watch, on a bigger screen.</p>
+      <p class="login-sub">The chats from your watch, on a bigger screen</p>
       <div class="field">
         <label for="username">Name</label>
         <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="login-error">
@@ -23,8 +23,8 @@
       <div class="field">
         <label for="password">Password</label>
         <input class="input" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="login-error">
+        <label class="check"><input type="checkbox" id="show-password"> Show password</label>
       </div>
-      <p id="login-error" class="form-error" role="status"></p>
       <div id="login-actions" class="actions">
         <button type="submit" class="btn btn-primary" id="signin">Sign in</button>
       </div>
@@ -35,6 +35,8 @@
           <button type="button" class="btn" id="create-no">Cancel</button>
         </div>
       </div>
+      <!-- Below the buttons, so they don't move when an error appears -->
+      <p id="login-error" class="form-error" role="status"></p>
     </form>
   </main>
 
@@ -42,46 +44,50 @@
     <aside class="sidebar" aria-label="Chats">
       <header class="bar">
         <h1 class="wordmark">Messenger</h1>
-        <span class="me" id="me"></span>
-        <button type="button" class="btn btn-quiet" id="signout">Sign out</button>
+        <button type="button" class="btn" id="new-chat">New chat</button>
       </header>
 
       <section id="dialogs-view" class="pane" aria-labelledby="dialogs-title">
-        <h2 id="dialogs-title" class="visually-hidden">Your chats</h2>
-        <div class="pane-tools">
-          <button type="button" class="btn btn-primary btn-block" id="new-chat">New chat</button>
-        </div>
+        <h2 id="dialogs-title" class="visually-hidden" tabindex="-1">Your chats</h2>
+        <div id="dialogs-msg" role="status"></div>
         <ul id="dialogs" class="dialogs"></ul>
-        <div id="dialogs-msg" class="region-msg" role="status"></div>
       </section>
 
       <section id="search-view" class="pane" aria-labelledby="search-title" hidden>
         <h2 id="search-title" class="visually-hidden">New chat</h2>
-        <div class="pane-tools search-tools">
-          <button type="button" class="btn btn-quiet" id="search-back">Back to chats</button>
+        <div class="search-tools">
+          <button type="button" class="btn btn-quiet" id="search-back"><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>Back to chats</button>
           <label for="search">Find a person</label>
           <input class="input" id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false">
         </div>
+        <div id="users-msg" role="status"></div>
         <ul id="users" class="users"></ul>
-        <div id="users-msg" class="region-msg" role="status"></div>
       </section>
+
+      <footer class="account">
+        <span class="me" id="me"></span>
+        <button type="button" class="btn btn-quiet" id="signout">Sign out</button>
+      </footer>
     </aside>
 
     <main class="conversation">
-      <p id="no-chat" class="no-chat">Pick a chat on the left, or start a new one.</p>
+      <p id="no-chat" class="no-chat"></p>
       <section id="chat" class="chat" aria-labelledby="peer-name" hidden>
         <header class="bar">
-          <a class="btn btn-quiet back" href="#/">Chats</a>
+          <a class="btn btn-quiet back" href="#/"><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>Chats</a>
+          <span id="peer-avatar" aria-hidden="true"></span>
           <h2 id="peer-name" class="peer-name" tabindex="-1"></h2>
         </header>
         <!-- tabindex: lets Safari keyboard users scroll the history; additions only: no re-reading on confirm -->
         <ol id="messages" class="messages" role="log" aria-live="off" aria-relevant="additions" aria-labelledby="peer-name" tabindex="0"></ol>
-        <div id="chat-msg" class="region-msg" role="status"></div>
+        <button type="button" class="btn new-below" id="new-below" hidden>New message</button>
+        <div id="chat-msg" role="status"></div>
         <form id="composer" class="composer">
           <label for="text" class="visually-hidden">Message</label>
-          <p id="send-hint" class="visually-hidden">Enter sends. Shift and Enter adds a new line.</p>
-          <textarea class="input" id="text" rows="1" maxlength="2000" aria-describedby="send-hint"></textarea>
+          <textarea class="input" id="text" rows="1" aria-describedby="send-hint count"></textarea>
           <button type="submit" class="btn btn-primary">Send</button>
+          <p id="count" class="count" hidden></p>
+          <p id="send-hint" class="send-hint">Enter sends, Shift and Enter adds a line</p>
         </form>
       </section>
     </main>

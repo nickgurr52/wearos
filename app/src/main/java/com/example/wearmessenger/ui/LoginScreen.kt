@@ -69,7 +69,6 @@ fun LoginScreen(vm: MessengerViewModel) {
                 onImeAction = submit,
             )
         }
-        state.error?.let { error -> item { HintText(error, isError = true) } }
         item {
             Chip(
                 onClick = submit,
@@ -80,6 +79,8 @@ fun LoginScreen(vm: MessengerViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        // Below the button, so it doesn't move away from the finger that is about to tap it again.
+        state.error?.let { error -> item { HintText(error, isError = true) } }
         item {
             CompactChip(
                 onClick = { showServer = !showServer },

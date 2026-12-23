@@ -36,7 +36,7 @@ data class DialogsState(
 data class ChatState(
     val dialogId: String = "",
     val messages: List<Message> = emptyList(),
-    /** Sent by this watch but not yet confirmed by a server; shown dimmed after [messages]. */
+    /** Sent by this watch but not yet confirmed by a server; shown with an outline after [messages]. */
     val pending: List<PendingMessage> = emptyList(),
     val cursor: String? = null,
     val loaded: Boolean = false,
@@ -82,6 +82,9 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _users = MutableStateFlow(UsersState())
     val users: StateFlow<UsersState> = _users.asStateFlow()
+
+    /** Unsent messages of chats that aren't open, so leaving a chat doesn't lose them. */
+    private val unsent = mutableMapOf<String, List<PendingMessage>>()
 
     private fun api() = Api(pool, _session.value?.token)
 
@@ -138,6 +141,7 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
         _dialogs.value = DialogsState()
         _chat.value = ChatState()
         _users.value = UsersState()
+        unsent.clear()
     }
 
     // ---------- dialogs ----------
@@ -157,7 +161,10 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- chat ----------
 
     fun openChat(dialogId: String) {
-        if (_chat.value.dialogId != dialogId) _chat.value = ChatState(dialogId = dialogId)
+        val open = _chat.value
+        if (open.dialogId == dialogId) return
+        unsent[open.dialogId] = open.pending
+        _chat.value = ChatState(dialogId = dialogId, pending = unsent[dialogId].orEmpty())
     }
 
     /** Fetches messages newer than the ones already shown. */
@@ -177,7 +184,13 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Shows the message immediately (dimmed) and delivers it in the background. */
+    /** Changes a chat's unsent messages, whether or not it is the open one. */
+    private fun updatePending(dialogId: String, change: (List<PendingMessage>) -> List<PendingMessage>) {
+        if (_chat.value.dialogId == dialogId) _chat.update { it.copy(pending = change(it.pending)) }
+        else unsent[dialogId] = change(unsent[dialogId].orEmpty())
+    }
+
+    /** Shows the message immediately and delivers it in the background. */
     fun send(text: String) {
         val clean = text.trim().ifEmpty { return }
         val message = PendingMessage(UUID.randomUUID().toString().replace("-", ""), clean)
@@ -188,7 +201,7 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
     /** Same id as the failed attempt, so the server stores it once even if that attempt did arrive. */
     fun retry(messageId: String) {
         val message = _chat.value.pending.find { it.id == messageId && it.failed } ?: return
-        _chat.update { s -> s.copy(pending = s.pending.map { if (it.id == messageId) it.copy(failed = false) else it }) }
+        updatePending(_chat.value.dialogId) { list -> list.map { if (it.id == messageId) it.copy(failed = false) else it } }
         deliver(message)
     }
 
@@ -197,18 +210,14 @@ class MessengerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val msg = api().send(id, message.id, message.text)
+                updatePending(id) { list -> list.filterNot { it.id == message.id } }
                 _chat.update { if (it.dialogId == id) it.merge(listOf(msg)) else it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 handleAuthError(e)
-                _chat.update { s ->
-                    if (s.dialogId != id) s
-                    else s.copy(
-                        error = "Not sent: ${e.userMessage()}",
-                        pending = s.pending.map { if (it.id == message.id) it.copy(failed = true) else it },
-                    )
-                }
+                updatePending(id) { list -> list.map { if (it.id == message.id) it.copy(failed = true) else it } }
+                _chat.update { if (it.dialogId == id) it.copy(error = e.userMessage()) else it }
             }
         }
     }
